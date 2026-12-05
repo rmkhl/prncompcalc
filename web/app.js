@@ -14,7 +14,13 @@ const exampleRows = [
   [40, "39.69", ""], [40, "39.71", ""],
 ].map(([expected, actual, feature]) => ({ expected: String(expected), actual, feature }));
 
-const state = { language: "fi", rows: [] };
+// The page can sit inside another site's page: without language buttons of its own it
+// follows that page's language, and it loads the calculation from beside this script.
+const embedded = !document.querySelector("[data-language]");
+const pageLanguage = document.documentElement.lang;
+const wasmURL = new URL("prncompcalc.wasm", document.currentScript.src);
+
+const state = { language: embedded && translations[pageLanguage] ? pageLanguage : "fi", rows: [] };
 let ready = false;
 let loadFailed = false;
 
@@ -60,7 +66,7 @@ function save() {
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (saved && translations[saved.language]) {
+    if (!embedded && saved && translations[saved.language]) {
       state.language = saved.language;
     }
     if (saved && Array.isArray(saved.rows) && saved.rows.length > 0) {
@@ -310,7 +316,7 @@ function renderLanguage() {
 
 async function startCalculator() {
   const go = new Go();
-  const source = await fetch("prncompcalc.wasm");
+  const source = await fetch(wasmURL);
   if (!source.ok) {
     throw new Error(`prncompcalc.wasm: HTTP ${source.status}`);
   }
